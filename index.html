@@ -290,13 +290,13 @@ let staff=[
 ];
 let rooms=[
   {id:'r1',name:'YagudFit',nameZh:'YagudFit'},
-  {id:'r2',name:'YagudSport / Yagud_ES',nameZh:'YagudSport / Yagud_ES',shared:true,accounts:['YagudSport','Yagud_ES']},
-  {id:'r3',name:'BackupLive',nameZh:'BackupLive'},
+  {id:'r2',name:'Yagud USA',nameZh:'Yagud USA'},
+  {id:'r3',name:'Yagud_ES / YagudSport',nameZh:'Yagud_ES / YagudSport',shared:true,accounts:['Yagud_ES','YagudSport']},
   {id:'daily',name:'Daily Work',nameZh:'日常工作',daily:true},
 ];
 let currentRoom='r1';
 let schedAll={r1:{},r2:{},r3:{},daily:{}};
-let accountAll={r2:{}};
+let accountAll={r3:{}};
 let sched=schedAll[currentRoom];
 let days=[];
 let brush='', brushRole='';
@@ -560,19 +560,26 @@ function staffStyle(name,role){
 // ═══════════════════════════════════════
 // ROOMS
 // ═══════════════════════════════════════
-const SHARED_ROOM_ID='r2';
-const SHARED_ACCOUNTS=['YagudSport','Yagud_ES'];
+const SHARED_ROOM_ID='r3';
+const SHARED_ACCOUNTS=['Yagud_ES','YagudSport'];
 function ensureSharedRoomConfig(){
   const rm=rooms.find(r=>r.id===SHARED_ROOM_ID);
   if(!rm) return;
   rm.shared=true;
   rm.accounts=[...SHARED_ACCOUNTS];
-  if(!rm.name||rm.name==='YagudSport') rm.name='YagudSport / Yagud_ES';
-  if(!rm.nameZh||rm.nameZh==='YagudSport') rm.nameZh='YagudSport / Yagud_ES';
+  if(!rm.name||rm.name==='Yagud_ES'||rm.name==='BackupLive') rm.name='Yagud_ES / YagudSport';
+  if(!rm.nameZh||rm.nameZh==='Yagud_ES'||rm.nameZh==='BackupLive') rm.nameZh='Yagud_ES / YagudSport';
+  delete rm.archived;
   if(!accountAll||typeof accountAll!=='object') accountAll={};
   if(!accountAll[SHARED_ROOM_ID]||typeof accountAll[SHARED_ROOM_ID]!=='object') accountAll[SHARED_ROOM_ID]={};
-  const legacy=rooms.find(r=>r.id==='r3');
-  if(legacy&&(legacy.name==='Yagud_ES'||legacy.archived)) legacy.archived=true;
+  const usa=rooms.find(r=>r.id==='r2');
+  if(usa){
+    delete usa.shared;
+    delete usa.accounts;
+    delete usa.archived;
+    if(!usa.name||usa.name==='YagudSport / Yagud_ES') usa.name='Yagud USA';
+    if(!usa.nameZh||usa.nameZh==='YagudSport / Yagud_ES') usa.nameZh='Yagud USA';
+  }
 }
 function roomAccounts(room){return room&&Array.isArray(room.accounts)?room.accounts:[];}
 function isSharedRoom(id=currentRoom){return roomAccounts(rooms.find(r=>r.id===id)).length>0;}
@@ -631,7 +638,7 @@ function renderRoomSwitch(){
   ensureSharedRoomConfig();
   const wrap=document.getElementById('room-switch'); if(!wrap) return;
   wrap.innerHTML='';
-  const visibleRooms=rooms.filter(r=>!r.archived||roomHasSelectedWeekData(r.id));
+  const visibleRooms=rooms;
   if(!visibleRooms.some(r=>r.id===currentRoom)){
     currentRoom=visibleRooms.some(r=>r.id===SHARED_ROOM_ID)?SHARED_ROOM_ID:(visibleRooms[0]&&visibleRooms[0].id)||'r1';
     sched=schedAll[currentRoom]||{};
@@ -656,7 +663,7 @@ function renderRoomSwitch(){
 }
 function resetRoomNames(){
   if(!confirm(T('room-reset-confirm'))) return;
-  const defaults={r1:'YagudFit',r2:'YagudSport / Yagud_ES',r3:'BackupLive'};
+  const defaults={r1:'YagudFit',r2:'Yagud USA',r3:'Yagud_ES / YagudSport'};
   rooms.forEach(r=>{
     if(r.daily) return;
     if(defaults[r.id]){ r.name=defaults[r.id]; r.nameZh=defaults[r.id]; }

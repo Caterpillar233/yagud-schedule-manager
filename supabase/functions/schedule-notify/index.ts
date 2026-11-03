@@ -117,13 +117,15 @@ function roomName(payload: SchedulePayload, roomId: string) {
   const room = (payload.rooms || []).find((r) => r.id === roomId);
   if (!room) return roomId;
   if (room.daily) return "Daily Work";
-  return room.name || room.nameZh || room.id;
+  const name = room.name || room.nameZh || room.id;
+  if (roomId === "r3" && (name === "Yagud_ES" || name === "BackupLive")) return "Yagud_ES / YagudSport";
+  return name;
 }
 
 function roomAccounts(payload: SchedulePayload, roomId: string) {
   const configured = (payload.rooms || []).find((room) => room.id === roomId)?.accounts;
   if (Array.isArray(configured) && configured.length) return configured;
-  return roomId === "r2" ? ["YagudSport", "Yagud_ES"] : [];
+  return roomId === "r3" ? ["Yagud_ES", "YagudSport"] : [];
 }
 
 function accountAt(payload: SchedulePayload, roomId: string, date: string, slot: number, hasShift: boolean) {

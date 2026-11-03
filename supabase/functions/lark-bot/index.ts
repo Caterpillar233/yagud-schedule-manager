@@ -125,7 +125,14 @@ function roleLabel(role: string) {
 function roomAccounts(payload: SchedulePayload, roomId: string) {
   const configured = (payload.rooms || []).find((room) => room.id === roomId)?.accounts;
   if (Array.isArray(configured) && configured.length) return configured;
-  return roomId === "r2" ? ["YagudSport", "Yagud_ES"] : [];
+  return roomId === "r3" ? ["Yagud_ES", "YagudSport"] : [];
+}
+
+function roomDisplayName(room: { id: string; name?: string; nameZh?: string; daily?: boolean }) {
+  if (room.daily) return "Daily Work";
+  const name = room.name || room.nameZh || room.id;
+  if (room.id === "r3" && (name === "Yagud_ES" || name === "BackupLive")) return "Yagud_ES / YagudSport";
+  return name;
 }
 
 function accountAt(payload: SchedulePayload, roomId: string, date: string, slot: number, hasShift: boolean) {
@@ -143,7 +150,7 @@ function collectShiftSegments(payload: SchedulePayload, staffName: string, nextW
 
   for (const room of rooms) {
     const sc = schedAll[room.id] || {};
-    const roomName = room.daily ? "Daily Work" : (room.name || room.nameZh || room.id);
+    const roomName = roomDisplayName(room);
     for (const [key, value] of Object.entries(sc)) {
       const parts = key.split("_");
       if (parts.length < 3 || !dates.has(parts[0])) continue;

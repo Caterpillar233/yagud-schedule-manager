@@ -4,14 +4,13 @@ Static weekly schedule manager for Yagud live operations.
 
 ## Shared Live Room Accounts
 
-The `Yagud USA` room is the shared physical studio for `YagudSport` and `Yagud_ES`.
-Use the **Live account** brush and the `ACCOUNT` column to assign the account for each
-30-minute slot. Existing room schedules without an explicit account remain compatible
-and are treated as `YagudSport`.
+The app has three physical livestream rooms: `YagudFit`, `Yagud USA`, and a third room
+shared by `Yagud_ES` and `YagudSport`. Use the **Live account** brush and the `ACCOUNT`
+column to assign the account for each 30-minute slot in the shared room. Existing schedules
+in that room without an explicit account remain compatible and are treated as `Yagud_ES`.
 
-The previous standalone `Yagud_ES` room is retained for history and appears only when
-the selected week contains legacy schedule data. Staff View, employee viewer pages,
-Lark schedule replies, and schedule-change notifications include the selected account.
+Staff View, employee viewer pages, Lark schedule replies, and schedule-change notifications
+include the selected account for shifts in the shared room.
 
 ## Online Database
 
