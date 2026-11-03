@@ -8,7 +8,8 @@ const corsHeaders = {
 
 type SchedulePayload = {
   schedAll?: Record<string, Record<string, string | string[]>>;
-  rooms?: Array<{ id: string; name?: string; nameZh?: string; daily?: boolean }>;
+  accountAll?: Record<string, Record<string, string>>;
+  rooms?: Array<{ id: string; name?: string; nameZh?: string; daily?: boolean; shared?: boolean; accounts?: string[] }>;
 };
 
 function pad(n: number) {
@@ -102,6 +103,7 @@ type ShiftSegment = {
   len: number;
   role: string;
   room: string;
+  account: string;
 };
 
 function weekdayLabel(date: string) {
@@ -120,11 +122,24 @@ function roleLabel(role: string) {
   return "Daily";
 }
 
+function roomAccounts(payload: SchedulePayload, roomId: string) {
+  const configured = (payload.rooms || []).find((room) => room.id === roomId)?.accounts;
+  if (Array.isArray(configured) && configured.length) return configured;
+  return roomId === "r2" ? ["YagudSport", "Yagud_ES"] : [];
+}
+
+function accountAt(payload: SchedulePayload, roomId: string, date: string, slot: number, hasShift: boolean) {
+  const explicit = payload.accountAll?.[roomId]?.[`${date}_${slot}`];
+  if (explicit) return explicit;
+  const accounts = roomAccounts(payload, roomId);
+  return hasShift && accounts.length ? accounts[0] : "";
+}
+
 function collectShiftSegments(payload: SchedulePayload, staffName: string, nextWeek: boolean) {
   const dates = new Set(weekDates(nextWeek));
   const rooms = payload.rooms || [];
   const schedAll = payload.schedAll || {};
-  const items: Array<{ date: string; slot: number; role: string; room: string }> = [];
+  const items: Array<{ date: string; slot: number; role: string; room: string; account: string }> = [];
 
   for (const room of rooms) {
     const sc = schedAll[room.id] || {};
@@ -136,9 +151,10 @@ function collectShiftSegments(payload: SchedulePayload, staffName: string, nextW
       const role = parts.slice(2).join("_");
       if (Number.isNaN(slot)) continue;
       if (Array.isArray(value)) {
-        if (value.includes(staffName)) items.push({ date: parts[0], slot, role: "daily", room: roomName });
+        if (value.includes(staffName)) items.push({ date: parts[0], slot, role: "daily", room: roomName, account: "" });
       } else if (value === staffName) {
-        items.push({ date: parts[0], slot, role, room: roomName });
+        const hasShift = Boolean(sc[`${parts[0]}_${slot}_host`] || sc[`${parts[0]}_${slot}_coord`]);
+        items.push({ date: parts[0], slot, role, room: roomName, account: accountAt(payload, room.id, parts[0], slot, hasShift) });
       }
     }
   }
@@ -155,12 +171,13 @@ function collectShiftSegments(payload: SchedulePayload, staffName: string, nextW
       items[j].date === cur.date &&
       items[j].slot === end + 1 &&
       items[j].role === cur.role &&
-      items[j].room === cur.room
+      items[j].room === cur.room &&
+      items[j].account === cur.account
     ) {
       end = items[j].slot;
       j++;
     }
-    segments.push({ date: cur.date, slot: cur.slot, end, len: end - cur.slot + 1, role: cur.role, room: cur.room });
+    segments.push({ date: cur.date, slot: cur.slot, end, len: end - cur.slot + 1, role: cur.role, room: cur.room, account: cur.account });
     i = j;
   }
   return segments;
@@ -188,7 +205,7 @@ function buildSchedulePost(payload: SchedulePayload, staffName: string, nextWeek
       content.push([
         { tag: "text", text: `${weekdayLabel(seg.date)} ${seg.date.slice(5)}  ` },
         { tag: "text", text: `[${label}]`, style: ["bold"] },
-        { tag: "text", text: `  ${seg.room}  ${slotLabel(seg.slot)}-${slotEndLabel(seg.end)} (${hourText(seg.len)})` },
+        { tag: "text", text: `  ${seg.room}${seg.account ? `  [${seg.account}]` : ""}  ${slotLabel(seg.slot)}-${slotEndLabel(seg.end)} (${hourText(seg.len)})` },
       ]);
     }
     content.push([

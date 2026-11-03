@@ -9,7 +9,8 @@ const corsHeaders = {
 
 type SchedulePayload = {
   schedAll?: Record<string, Record<string, string | string[]>>;
-  rooms?: Array<{ id: string; name?: string; nameZh?: string; daily?: boolean }>;
+  accountAll?: Record<string, Record<string, string>>;
+  rooms?: Array<{ id: string; name?: string; nameZh?: string; daily?: boolean; shared?: boolean; accounts?: string[] }>;
 };
 
 type NotificationStatePayload = {
@@ -28,6 +29,7 @@ type ShiftChange = {
   staff: string;
   room: string;
   role: string;
+  account: string;
   date: string;
   slot: number;
 };
@@ -118,6 +120,19 @@ function roomName(payload: SchedulePayload, roomId: string) {
   return room.name || room.nameZh || room.id;
 }
 
+function roomAccounts(payload: SchedulePayload, roomId: string) {
+  const configured = (payload.rooms || []).find((room) => room.id === roomId)?.accounts;
+  if (Array.isArray(configured) && configured.length) return configured;
+  return roomId === "r2" ? ["YagudSport", "Yagud_ES"] : [];
+}
+
+function accountAt(payload: SchedulePayload, roomId: string, date: string, slot: number, hasShift: boolean) {
+  const explicit = payload.accountAll?.[roomId]?.[`${date}_${slot}`];
+  if (explicit) return explicit;
+  const accounts = roomAccounts(payload, roomId);
+  return hasShift && accounts.length ? accounts[0] : "";
+}
+
 function normalizeList(value: string | string[] | undefined) {
   if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
   const text = String(value || "").trim();
@@ -153,12 +168,21 @@ function collectChanges(oldPayload: SchedulePayload, newPayload: SchedulePayload
       const newNames = new Set(normalizeList(newRoom[key]));
       const role = Array.isArray(oldRoom[key]) || Array.isArray(newRoom[key]) ? "daily" : parsed.role;
       const room = roomName(newPayload, roomId);
+      const oldAccount = accountAt(oldPayload, roomId, parsed.date, parsed.slot, oldNames.size > 0);
+      const newAccount = accountAt(newPayload, roomId, parsed.date, parsed.slot, newNames.size > 0);
 
       for (const staff of newNames) {
-        if (!oldNames.has(staff)) changes.push({ type: "added", staff, room, role, date: parsed.date, slot: parsed.slot });
+        if (!oldNames.has(staff)) changes.push({ type: "added", staff, room, role, account: newAccount, date: parsed.date, slot: parsed.slot });
       }
       for (const staff of oldNames) {
-        if (!newNames.has(staff)) changes.push({ type: "removed", staff, room, role, date: parsed.date, slot: parsed.slot });
+        if (!newNames.has(staff)) changes.push({ type: "removed", staff, room, role, account: oldAccount, date: parsed.date, slot: parsed.slot });
+      }
+      if (oldAccount !== newAccount) {
+        for (const staff of newNames) {
+          if (!oldNames.has(staff)) continue;
+          changes.push({ type: "removed", staff, room, role, account: oldAccount, date: parsed.date, slot: parsed.slot });
+          changes.push({ type: "added", staff, room, role, account: newAccount, date: parsed.date, slot: parsed.slot });
+        }
       }
     }
   }
@@ -173,6 +197,7 @@ function segmentChanges(changes: ShiftChange[]) {
     a.date.localeCompare(b.date) ||
     a.room.localeCompare(b.room) ||
     a.role.localeCompare(b.role) ||
+    a.account.localeCompare(b.account) ||
     a.slot - b.slot
   );
   const segments: Segment[] = [];
@@ -188,6 +213,7 @@ function segmentChanges(changes: ShiftChange[]) {
       sorted[j].date === cur.date &&
       sorted[j].room === cur.room &&
       sorted[j].role === cur.role &&
+      sorted[j].account === cur.account &&
       sorted[j].slot === end + 1
     ) {
       end = sorted[j].slot;
@@ -204,12 +230,14 @@ function weekRange(weekStart: string) {
 }
 
 function segmentLine(seg: Segment, sign: string) {
-  return [
+  const line: any[] = [
     { tag: "text", text: `${sign} ${dateLabel(seg.date)}  `, style: ["bold"] },
     { tag: "text", text: `${formatTime(seg.slot)}-${formatTime(seg.end + 1)}  ` },
     { tag: "text", text: `${seg.room}  ` },
-    { tag: "text", text: roleLabel(seg.role), style: ["bold"] },
   ];
+  if (seg.account) line.push({ tag: "text", text: `[${seg.account}]  `, style: ["bold"] });
+  line.push({ tag: "text", text: roleLabel(seg.role), style: ["bold"] });
+  return line;
 }
 
 function buildPost(staff: string, added: Segment[], removed: Segment[], openId: string, range: string) {
